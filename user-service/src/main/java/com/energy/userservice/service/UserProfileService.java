@@ -7,6 +7,8 @@ import com.energy.userservice.dto.response.UserDevicesResponse;
 import com.energy.userservice.entity.UserProfile;
 import com.energy.userservice.exception.DuplicateResourceException;
 import com.energy.userservice.exception.ResourceNotFoundException;
+import com.energy.userservice.event.SyncEventPayload;
+import com.energy.userservice.event.SyncEventPublisher;
 import com.energy.userservice.mapper.UserProfileMapper;
 import com.energy.userservice.repository.UserProfileRepository;
 import jakarta.transaction.Transactional;
@@ -21,6 +23,7 @@ public class UserProfileService {
 
     private final UserProfileRepository repository;
     private final DeviceClient deviceClient;
+    private final SyncEventPublisher eventPublisher;
 
     public List<UserProfileDTO> findAll() {
         return repository.findAll().stream()
@@ -45,7 +48,9 @@ public class UserProfileService {
         }
         UserProfile profile = new UserProfile();
         UserProfileMapper.update(profile, request);
-        return UserProfileMapper.toDto(repository.save(profile));
+        UserProfile saved = repository.save(profile);
+        publishUserCreatedEvent(saved);
+        return UserProfileMapper.toDto(saved);
     }
 
     @Transactional
@@ -78,5 +83,16 @@ public class UserProfileService {
     private UserProfile getOne(UUID id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    private void publishUserCreatedEvent(UserProfile profile) {
+        var payload = SyncEventPayload.builder()
+                .eventType("USER_CREATED")
+                .userId(profile.getId().toString())
+                .firstName(profile.getFirstName())
+                .lastName(profile.getLastName())
+                .email(profile.getEmail())
+                .build();
+        eventPublisher.publishUserCreated(payload);
     }
 }

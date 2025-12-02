@@ -1,0 +1,59 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+node "Client Browser" {
+  component "React SPA\n(frontend)" as Frontend
+}
+
+node "Traefik Gateway" {
+  [Traefik v3]
+}
+
+node "Auth Service" {
+  [auth-service]
+  database "auth_db" as authdb
+}
+
+node "User Service" {
+  [user-service]
+  database "user_db" as userdb
+}
+
+node "Device Service" {
+  [device-service]
+  database "device_db" as devdb
+}
+
+node "Monitoring Service" {
+  [monitoring-service]
+  database "monitoring_db" as mondb
+}
+
+node "RabbitMQ" {
+  component "sync.events\nqueue" as SyncQ
+  component "device.measurements\nqueue" as MeasQ
+}
+
+node "Device Simulator" {
+  [device-simulator]
+}
+
+Frontend --> [Traefik v3]
+[Traefik v3] --> [auth-service] : /auth/*
+[Traefik v3] --> [user-service] : /users/*
+[Traefik v3] --> [device-service] : /devices/*
+[Traefik v3] --> [monitoring-service] : /api/monitoring/*
+
+[auth-service] --> authdb
+[user-service] --> userdb
+[device-service] --> devdb
+[monitoring-service] --> mondb
+
+[user-service] --> SyncQ : USER_CREATED
+[device-service] --> SyncQ : DEVICE_CREATED\n(consumes USER_CREATED)
+[monitoring-service] --> SyncQ : consumes\nUSER_CREATED/DEVICE_CREATED
+[monitoring-service] --> MeasQ : consumes measurements
+[device-simulator] --> MeasQ : publishes measurements
+
+@enduml

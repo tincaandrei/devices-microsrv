@@ -1,254 +1,101 @@
-#  Energy Management System (EMS)
+# Energy Management System (EMS)
 
-Distributed microservice platform for managing users and IoT energy devices (e.g., smart AC units).  
-Includes authentication, user profiles, device ownership, and a React frontend dashboard.
+Distributed microservice platform for managing users and IoT energy devices. Now extended with asynchronous messaging, monitoring, and historical energy charts.
 
----
+## Architecture
 
-##  Features
+- **Traefik v3** reverse proxy: routes `/auth`, `/users`, `/devices`, `/api/monitoring`, `/` (frontend); handles CORS and JWT forward auth.
+- **Microservices (Spring Boot 3 / Java 17)**
+  - `auth-service`: credentials, JWT issuance/validation.
+  - `user-service`: user profiles; publishes `USER_CREATED` sync events.
+  - `device-service`: device CRUD/assignment; publishes `DEVICE_CREATED` sync events; consumes `USER_CREATED`.
+  - `monitoring-service`: consumes sync events and device measurements, aggregates hourly kWh, exposes monitoring API.
+- **Databases (PostgreSQL 15)**: `auth_db`, `user_db`, `device_db`, `monitoring_db`.
+- **Message broker (RabbitMQ 3-management)**
+  - Queue `sync.events`: user/device synchronization events.
+  - Queue `device.measurements`: device telemetry.
+- **Device simulator**: standalone Java console app producing synthetic measurements to RabbitMQ.
+- **Frontend**: React SPA (Traefik-served) with dashboard and new energy history view.
 
-###  Authentication & Authorization
-- Register/login with username + password  
-- JWT-based authentication with role support:
-  - `ADMIN`
-  - `CLIENT`
-- Traefik validates JWTs and injects:
-  - `X-User-Id`
-  - `X-Role`
-  - `X-Username`
+The deployment diagram is available at `docs/deployment.puml` (PlantUML) and `docs/deployment_diagram.pdf`.
 
-###  User Profiles
-- One profile per credential UUID  
-- Fields:
-  - `name`, `email`, `phone`
-  - `address`, `city`, `country`
-- Profile auto-created on registration  
-- Users can view/edit their own profile
+## Services & Ports (via Traefik)
 
-###  Device Management
-- **Admins**:
-  - Create / update / delete devices  
-- **Users**:
-  - View devices assigned to them  
-  - View unassigned devices  
-  - Assign available devices to themselves  
-  - Unassign their devices  
-- Device fields:
-  - `name`, `description`
-  - `maxConsumption`, `powerConsumption`
-  - `ownerId` (nullable)
+- Frontend SPA: `http://localhost/`
+- Auth API: `http://localhost/auth`
+- User API: `http://localhost/users`
+- Device API: `http://localhost/devices`
+- Monitoring API: `http://localhost/api/monitoring`
+- Traefik dashboard: `http://localhost:8080`
+- RabbitMQ management UI: `http://localhost:15672` (user/pass: `ems`/`ems`)
 
-###  Frontend (React)
-Single Page Application with:
-- Login / Registration
-- Dashboard showing:
-  - My Devices
-  - Available Devices
-  - My Profile (view + edit)
+## Running with Docker
 
----
+```bash
+# from repository root
+docker compose up --build
+```
 
-##  Architecture Overview
+Containers started: Traefik, RabbitMQ, 4 Postgres DBs, auth-service, user-service, device-service, monitoring-service, frontend.
 
-###  Traefik Reverse Proxy (API Gateway)
-Routes:
-- `/auth` → auth-service  
-- `/users` → user-service  
-- `/devices` → device-service  
+## Building services locally
 
-Responsibilities:
-- CORS middleware  
-- JWT validation via `ForwardAuth` → `/auth/validate`  
-- Injects `X-User-Id`, `X-Role`, `X-Username` into downstream services  
+Each Spring Boot service can be built with Maven:
 
----
+```bash
+cd auth-service && mvn -DskipTests package
+cd user-service && mvn -DskipTests package
+cd device-service && mvn -DskipTests package
+cd monitoring-service && mvn -DskipTests package
+```
 
-##  Microservices
+Frontend build (inside `frontend`):
 
-###  Auth Service (`auth-service`)
-- Spring Boot (Java 17), PostgreSQL  
-- Manages credentials:  
-  - username, bcrypt password, email, role  
-- Issues & validates JWT tokens  
-- On registration → creates matching user profile in user-service  
+```bash
+npm install
+npm run build
+```
 
-**Endpoints (`/auth`):**
-- `POST /register`  
-- `POST /login`  
-- `GET /me`  
-- `GET /validate` (used by Traefik)
+## Device Data Simulator
 
----
+- Location: `device-simulator/`
+- Config: `src/main/resources/simulator.properties` or env vars
+  - `SIM_DEVICE_ID`, `SIM_RABBIT_HOST`, `SIM_RABBIT_PORT`, `SIM_RABBIT_USER`, `SIM_RABBIT_PASSWORD`, `SIM_QUEUE`, `SIM_INTERVAL_SECONDS`
+- Build & run:
 
-###  User Service (`user-service`)
-- Manages user profiles  
-- Aggregates user devices by calling device-service  
+```bash
+cd device-simulator
+mvn -DskipTests package
+java -jar target/device-simulator-0.0.1-SNAPSHOT-shaded.jar
+```
 
-**Admin Endpoints:**
-- `GET /users`  
-- `POST /users`  
-- `PUT /users/{id}`  
-- `DELETE /users/{id}`  
+The simulator publishes JSON measurements to `device.measurements` (e.g., every 5s) with fields: `timestamp`, `deviceId`, `measurementValue`.
 
-**For logged-in user:**
-- `GET /users/me`  
-- `PUT /users/me`  
-- `GET /users/me/devices`  
+## Monitoring API (new)
 
----
+- `GET /api/monitoring/my/day?date=YYYY-MM-DD` — aggregates hourly kWh for the authenticated user’s devices (Authorization header required).
+- `GET /api/monitoring/devices/{deviceId}/day?date=YYYY-MM-DD` — hourly kWh for a specific device.
 
-###  Device Service (`device-service`)
-- Manages devices table with optional `ownerId`  
-- Enforces ownership & role-based access via Traefik headers  
+## Frontend (new energy history)
 
-**Admin CRUD:**
-- `GET /devices`  
-- `POST /devices`  
-- `PUT /devices/{id}`  
-- `DELETE /devices/{id}`  
+- Route `/energy-history`: select a date, view hourly bar chart (0–23h) and total daily kWh for the logged-in user.
+- Access via dashboard button “View energy history” on the landing page.
 
-**User endpoints:**
-- `GET /devices/me`  
-- `GET /devices/available`  
-- `POST /devices/{id}/assign/{userId}`  
-- `POST /devices/{id}/unassign`  
+## Event & data flows
 
-**Advanced:**
-- `GET /devices/owner/{ownerId}`  
+- User creation → `user-service` publishes `USER_CREATED` to `sync.events`; consumed by `device-service` and `monitoring-service` for local user mirrors.
+- Device creation → `device-service` publishes `DEVICE_CREATED` to `sync.events`; consumed by `monitoring-service` to upsert devices.
+- Measurements → `device.measurements` consumed by `monitoring-service`, aggregated into `hourly_consumption` per device/hour.
+- Monitoring queries → monitoring-service calls `device-service` (`/devices/owner/{ownerId}`) using caller’s JWT to fetch current device ownership before aggregating hourly values.
 
----
+## Example end-to-end flow
 
-##  Repository Structure
-- auth-service/ # Authentication microservice
-- user-service/ # User profile microservice
-- device-service/ # Device management microservice
-- frontend/ # React frontend SPA
-- docs/ # Diagrams & documentation
-- docker-compose.yml # Full infrastructure definition
+1. Start stack: `docker compose up --build`.
+2. Register/login via frontend, create/assign a device.
+3. Configure simulator `SIM_DEVICE_ID` with that device UUID, run simulator to stream measurements.
+4. Open `/energy-history`, pick today’s date, observe hourly consumption bars; verify RabbitMQ UI for message flow if needed.
 
-Distributed microservice platform for managing users and IoT energy devices (e.g., smart AC units).  
-Includes authentication, user profiles, device ownership, and a React frontend dashboard.
+## Notes
 
----
-
-##  Features
-
-###  Authentication & Authorization
-- Register/login with username + password  
-- JWT-based authentication with role support:
-  - `ADMIN`
-  - `CLIENT`
-- Traefik validates JWTs and injects:
-  - `X-User-Id`
-  - `X-Role`
-  - `X-Username`
-
-###  User Profiles
-- One profile per credential UUID  
-- Fields:
-  - `name`, `email`, `phone`
-  - `address`, `city`, `country`
-- Profile auto-created on registration  
-- Users can view/edit their own profile
-
-###  Device Management
-- **Admins**:
-  - Create / update / delete devices  
-- **Users**:
-  - View devices assigned to them  
-  - View unassigned devices  
-  - Assign available devices to themselves  
-  - Unassign their devices  
-- Device fields:
-  - `name`, `description`
-  - `maxConsumption`, `powerConsumption`
-  - `ownerId` (nullable)
-
-###  Frontend (React)
-Single Page Application with:
-- Login / Registration
-- Dashboard showing:
-  - My Devices
-  - Available Devices
-  - My Profile (view + edit)
-
----
-
-##  Architecture Overview
-
-###  Traefik Reverse Proxy (API Gateway)
-Routes:
-- `/auth` → auth-service  
-- `/users` → user-service  
-- `/devices` → device-service  
-
-Responsibilities:
-- CORS middleware  
-- JWT validation via `ForwardAuth` → `/auth/validate`  
-- Injects `X-User-Id`, `X-Role`, `X-Username` into downstream services  
-
----
-
-##  Microservices
-
-###  Auth Service (`auth-service`)
-- Spring Boot (Java 17), PostgreSQL  
-- Manages credentials:  
-  - username, bcrypt password, email, role  
-- Issues & validates JWT tokens  
-- On registration → creates matching user profile in user-service  
-
-**Endpoints (`/auth`):**
-- `POST /register`  
-- `POST /login`  
-- `GET /me`  
-- `GET /validate` (used by Traefik)
-
----
-
-###  User Service (`user-service`)
-- Manages user profiles  
-- Aggregates user devices by calling device-service  
-
-**Admin Endpoints:**
-- `GET /users`  
-- `POST /users`  
-- `PUT /users/{id}`  
-- `DELETE /users/{id}`  
-
-**For logged-in user:**
-- `GET /users/me`  
-- `PUT /users/me`  
-- `GET /users/me/devices`  
-
----
-
-###  Device Service (`device-service`)
-- Manages devices table with optional `ownerId`  
-- Enforces ownership & role-based access via Traefik headers  
-
-**Admin CRUD:**
-- `GET /devices`  
-- `POST /devices`  
-- `PUT /devices/{id}`  
-- `DELETE /devices/{id}`  
-
-**User endpoints:**
-- `GET /devices/me`  
-- `GET /devices/available`  
-- `POST /devices/{id}/assign/{userId}`  
-- `POST /devices/{id}/unassign`  
-
-**Advanced:**
-- `GET /devices/owner/{ownerId}`  
-
----
-
-##  Repository Structure
-- auth-service/ # Authentication microservice
-- user-service/ # User profile microservice
-- device-service/ # Device management microservice
-- frontend/ # React frontend SPA
-- docs/ # Diagrams & documentation
-- docker-compose.yml # Full infrastructure definition
-
+- JWT middleware remains unchanged (Traefik forward auth to `auth-service`).
+- DB schemas evolve via JPA `ddl-auto=update`; no existing endpoints were removed or altered.
