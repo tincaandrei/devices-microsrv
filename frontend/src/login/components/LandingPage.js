@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/LandingPage.css";
+import "../styles/EnergyHistoryPage.css";
 
 export default function LandingPage() {
   const [credential, setCredential] = useState(null);
@@ -322,13 +323,24 @@ export default function LandingPage() {
     <div className="landing-page">
       <div className="landing-container">
         <header className="landing-header">
-          <h1 className="landing-title">
-            Hello, {displayName}
-            {isAdmin && <span className="landing-role-badge">Admin</span>}
-          </h1>
-          <p className="landing-subtitle">
-            Welcome to your energy management dashboard.
-          </p>
+          <div className="landing-header-top">
+            <div>
+              <h1 className="landing-title">
+                Hello, {displayName}
+                {isAdmin && <span className="landing-role-badge">Admin</span>}
+              </h1>
+              <p className="landing-subtitle">
+                Welcome to your energy management dashboard.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="landing-history-button"
+              onClick={() => navigate("/energy-history")}
+            >
+              View energy history
+            </button>
+          </div>
         </header>
 
         {errorMessage && (
@@ -658,4 +670,3 @@ export default function LandingPage() {
     </div>
   );
 }
-

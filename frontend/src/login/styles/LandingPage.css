@@ -25,6 +25,13 @@
   border-bottom: 1px solid #e5e7eb;
 }
 
+.landing-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .landing-title {
   font-size: 1.8rem;
   font-weight: 700;
@@ -48,6 +55,21 @@
 .landing-subtitle {
   color: #6b7280;
   font-size: 0.95rem;
+}
+
+.landing-history-button {
+  border: none;
+  background: linear-gradient(135deg, #134e5e 0%, #71b280 100%);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.landing-history-button:hover {
+  filter: brightness(1.05);
 }
 
 .landing-main {

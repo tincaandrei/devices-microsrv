@@ -107,6 +107,12 @@
       DB_PASSWORD: postgres
       DEVICE_SERVICE_URL: http://device-service:8083
       PORT: 8082
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ems
+      RABBITMQ_PASSWORD: ems
+      SYNC_QUEUE: sync.events.user-service
+      SYNC_EXCHANGE: sync.events
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.user.rule=PathPrefix(`/users`)"
@@ -133,6 +139,12 @@
       DB_USER: postgres
       DB_PASSWORD: postgres
       PORT: 8083
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ems
+      RABBITMQ_PASSWORD: ems
+      SYNC_QUEUE: sync.events.device-service
+      SYNC_EXCHANGE: sync.events
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.device.rule=PathPrefix(`/devices`)"
@@ -144,6 +156,65 @@
       - "traefik.http.routers.device-options.service=device"
       - "traefik.http.routers.device-options.middlewares=cors"
       - "traefik.http.routers.device-options.priority=100"
+    networks:
+      - ems-net
+
+  monitoring-db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: monitoring_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - monitoring-db-data:/var/lib/postgresql/data
+    ports:
+      - "5436:5432"
+    networks:
+      - ems-net
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ems
+      RABBITMQ_DEFAULT_PASS: ems
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - ems-net
+
+  monitoring-service:
+    build: ./monitoring-service
+    depends_on:
+      - monitoring-db
+      - rabbitmq
+    restart: on-failure
+    environment:
+      DB_HOST: monitoring-db
+      DB_PORT: 5432
+      DB_NAME: monitoring_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ems
+      RABBITMQ_PASSWORD: ems
+      PORT: 8084
+      DEVICE_SERVICE_URL: http://device-service:8083
+      SYNC_QUEUE: sync.events.monitoring-service
+      SYNC_EXCHANGE: sync.events
+      MEASUREMENTS_QUEUE: device.measurements
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.monitoring.rule=PathPrefix(`/api/monitoring`)"
+      - "traefik.http.routers.monitoring.entrypoints=web"
+      - "traefik.http.routers.monitoring.middlewares=cors,jwt-auth"
+      - "traefik.http.services.monitoring.loadbalancer.server.port=8084"
+      - "traefik.http.routers.monitoring-options.rule=Method(`OPTIONS`) && PathPrefix(`/api/monitoring`)"
+      - "traefik.http.routers.monitoring-options.entrypoints=web"
+      - "traefik.http.routers.monitoring-options.service=monitoring"
+      - "traefik.http.routers.monitoring-options.middlewares=cors"
+      - "traefik.http.routers.monitoring-options.priority=100"
     networks:
       - ems-net
 
@@ -170,3 +241,4 @@ volumes:
   auth-db-data:
   user-db-data:
   device-db-data:
+  monitoring-db-data:
