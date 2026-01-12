@@ -72,7 +72,6 @@ public class DeviceService {
         Device device = getOne(id);
         device.setOwnerId(ownerId);
         Device saved = repository.save(device);
-        publishDeviceAssignedEvent(saved);
         return DeviceMapper.toDto(saved);
     }
 
@@ -81,7 +80,6 @@ public class DeviceService {
         Device device = getOne(id);
         device.setOwnerId(null);
         Device saved = repository.save(device);
-        publishDeviceUnassignedEvent(saved);
         return DeviceMapper.toDto(saved);
     }
 
@@ -97,32 +95,7 @@ public class DeviceService {
                 .name(device.getName())
                 .maximumConsumption(device.getMaximumConsumption())
                 .powerConsumption(device.getPowerConsumption())
-                .ownerId(device.getOwnerId() != null ? device.getOwnerId().toString() : null)
                 .build();
         eventPublisher.publishDeviceCreated(payload);
-    }
-
-    private void publishDeviceAssignedEvent(Device device) {
-        var payload = SyncEventPayload.builder()
-                .eventType("DEVICE_ASSIGNED")
-                .deviceId(device.getId().toString())
-                .ownerId(device.getOwnerId() != null ? device.getOwnerId().toString() : null)
-                .name(device.getName())
-                .maximumConsumption(device.getMaximumConsumption())
-                .powerConsumption(device.getPowerConsumption())
-                .build();
-        eventPublisher.publishDeviceAssigned(payload);
-    }
-
-    private void publishDeviceUnassignedEvent(Device device) {
-        var payload = SyncEventPayload.builder()
-                .eventType("DEVICE_UNASSIGNED")
-                .deviceId(device.getId().toString())
-                .ownerId(null)
-                .name(device.getName())
-                .maximumConsumption(device.getMaximumConsumption())
-                .powerConsumption(device.getPowerConsumption())
-                .build();
-        eventPublisher.publishDeviceUnassigned(payload);
     }
 }

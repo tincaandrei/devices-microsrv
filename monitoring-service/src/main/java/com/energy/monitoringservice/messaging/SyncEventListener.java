@@ -38,13 +38,5 @@ public class SyncEventListener {
                 log.warn("Invalid device id on DEVICE_CREATED event: {}", payload.getDeviceId());
             }
         }
-        if ("DEVICE_ASSIGNED".equalsIgnoreCase(payload.getEventType()) && StringUtils.hasText(payload.getDeviceId())) {
-            try {
-                UUID deviceId = UUID.fromString(payload.getDeviceId());
-                deviceSyncService.upsertDevice(deviceId, payload.getName(), payload.getMaximumConsumption(), payload.getPowerConsumption());
-            } catch (IllegalArgumentException ex) {
-                log.warn("Invalid device id on DEVICE_ASSIGNED event: {}", payload.getDeviceId());
-            }
-        }
     }
 }

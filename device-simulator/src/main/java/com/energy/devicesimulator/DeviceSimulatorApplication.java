@@ -2,21 +2,15 @@ package com.energy.devicesimulator;
 
 import com.energy.devicesimulator.config.SimulatorConfig;
 import com.energy.devicesimulator.model.MeasurementPayload;
-import com.energy.devicesimulator.model.SyncEventPayload;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rabbitmq.client.BuiltinExchangeType;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
-import com.rabbitmq.client.DeliverCallback;
-import com.rabbitmq.client.MessageProperties;
 import java.io.IOException;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
@@ -25,12 +19,10 @@ import org.slf4j.LoggerFactory;
 public class DeviceSimulatorApplication {
 
     private static final Logger log = LoggerFactory.getLogger(DeviceSimulatorApplication.class);
-    private static final String EVENT_DEVICE_ASSIGNED = "DEVICE_ASSIGNED";
-    private static final String EVENT_DEVICE_UNASSIGNED = "DEVICE_UNASSIGNED";
 
     public static void main(String[] args) throws Exception {
         SimulatorConfig config = SimulatorConfig.load();
-        log.info("Starting device simulator listener -> {}:{}", config.getHost(), config.getPort());
+        log.info("Starting device simulator -> {}:{}", config.getHost(), config.getPort());
 
         ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
         ConnectionFactory factory = new ConnectionFactory();
@@ -40,65 +32,35 @@ public class DeviceSimulatorApplication {
         factory.setPassword(config.getPassword());
 
         AtomicBoolean running = new AtomicBoolean(true);
-        try (Connection connection = factory.newConnection();
-             Channel syncChannel = connection.createChannel()) {
-
-            SimulationManager simulationManager = new SimulationManager(connection, config, objectMapper);
+        try (Connection connection = factory.newConnection()) {
+            String deviceId = requireValidDeviceId(config.getInitialDeviceId());
+            SimulationWorker worker = new SimulationWorker(deviceId, connection, config, objectMapper);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 running.set(false);
-                simulationManager.stopAll();
+                worker.stop();
                 log.info("Shutting down simulator...");
             }));
 
-            syncChannel.exchangeDeclare(config.getSyncExchange(), BuiltinExchangeType.FANOUT, true);
-            syncChannel.queueDeclare(config.getSyncQueue(), true, false, false, null);
-            syncChannel.queueBind(config.getSyncQueue(), config.getSyncExchange(), "");
+            worker.start();
+            log.info("Publishing measurements for device {} to queue {}", deviceId, config.getMeasurementsQueue());
 
-            startInitialSimulation(config, simulationManager);
-
-            DeliverCallback deliverCallback = (consumerTag, message) -> handleSyncMessage(objectMapper, simulationManager, message.getBody());
-            syncChannel.basicConsume(config.getSyncQueue(), true, deliverCallback, consumerTag -> { });
-
-            log.info("Listening for sync events on exchange={} queue={}", config.getSyncExchange(), config.getSyncQueue());
             while (running.get()) {
                 TimeUnit.SECONDS.sleep(1);
             }
+
+            worker.stop();
         }
     }
 
-    private static void startInitialSimulation(SimulatorConfig config, SimulationManager simulationManager) {
-        if (hasDeviceId(config.getInitialDeviceId())) {
-            simulationManager.startSimulationIfAbsent(config.getInitialDeviceId());
-        }
-    }
-
-    private static void handleSyncMessage(ObjectMapper mapper, SimulationManager simulationManager, byte[] body) {
-        try {
-            SyncEventPayload payload = mapper.readValue(body, SyncEventPayload.class);
-            if (payload == null || payload.getEventType() == null) {
-                return;
-            }
-            String eventType = payload.getEventType().toUpperCase();
-            if (EVENT_DEVICE_ASSIGNED.equals(eventType)) {
-                simulationManager.startSimulationIfAbsent(payload.getDeviceId());
-            } else if (EVENT_DEVICE_UNASSIGNED.equals(eventType)) {
-                simulationManager.stopSimulation(payload.getDeviceId());
-            }
-        } catch (Exception ex) {
-            log.warn("Failed to process sync event: {}", ex.getMessage());
-        }
-    }
-
-    private static boolean hasDeviceId(String deviceId) {
+    private static String requireValidDeviceId(String deviceId) {
         if (deviceId == null || deviceId.isBlank()) {
-            return false;
+            throw new IllegalArgumentException("SIM_DEVICE_ID is required for the simulator");
         }
         try {
             UUID.fromString(deviceId);
-            return true;
+            return deviceId;
         } catch (IllegalArgumentException ex) {
-            log.warn("Ignoring invalid device id: {}", deviceId);
-            return false;
+            throw new IllegalArgumentException("SIM_DEVICE_ID must be a valid UUID");
         }
     }
 
@@ -123,48 +85,6 @@ public class DeviceSimulatorApplication {
             TimeUnit.SECONDS.sleep(seconds);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    private static class SimulationManager {
-
-        private final Map<String, SimulationWorker> activeSimulations = new ConcurrentHashMap<>();
-        private final Connection connection;
-        private final SimulatorConfig config;
-        private final ObjectMapper objectMapper;
-
-        SimulationManager(Connection connection, SimulatorConfig config, ObjectMapper objectMapper) {
-            this.connection = connection;
-            this.config = config;
-            this.objectMapper = objectMapper;
-        }
-
-        void startSimulationIfAbsent(String deviceId) {
-            if (!hasDeviceId(deviceId)) {
-                return;
-            }
-            activeSimulations.computeIfAbsent(deviceId, id -> {
-                SimulationWorker worker = new SimulationWorker(id, connection, config, objectMapper);
-                worker.start();
-                log.info("Started measurement simulator for device {}", id);
-                return worker;
-            });
-        }
-
-        void stopSimulation(String deviceId) {
-            if (deviceId == null || deviceId.isBlank()) {
-                return;
-            }
-            SimulationWorker worker = activeSimulations.remove(deviceId);
-            if (worker != null) {
-                worker.stop();
-                log.info("Stopped measurement simulator for device {}", deviceId);
-            }
-        }
-
-        void stopAll() {
-            activeSimulations.values().forEach(SimulationWorker::stop);
-            activeSimulations.clear();
         }
     }
 

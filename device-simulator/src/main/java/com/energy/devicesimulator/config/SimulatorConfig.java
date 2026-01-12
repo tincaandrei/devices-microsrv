@@ -13,8 +13,6 @@ public class SimulatorConfig {
     private final String username;
     private final String password;
     private final String measurementsQueue;
-    private final String syncExchange;
-    private final String syncQueue;
     private final int intervalSeconds;
 
     public SimulatorConfig(
@@ -24,8 +22,6 @@ public class SimulatorConfig {
             String username,
             String password,
             String measurementsQueue,
-            String syncExchange,
-            String syncQueue,
             int intervalSeconds
     ) {
         this.initialDeviceId = initialDeviceId;
@@ -34,8 +30,6 @@ public class SimulatorConfig {
         this.username = username;
         this.password = password;
         this.measurementsQueue = measurementsQueue;
-        this.syncExchange = syncExchange;
-        this.syncQueue = syncQueue;
         this.intervalSeconds = intervalSeconds;
     }
 
@@ -53,10 +47,8 @@ public class SimulatorConfig {
         String user = envOrProp("SIM_RABBIT_USER", props, "simulator.rabbit.user", "ems");
         String pass = envOrProp("SIM_RABBIT_PASSWORD", props, "simulator.rabbit.password", "ems");
         String measurementsQueue = envOrProp("SIM_QUEUE", props, "simulator.queue", "device.measurements");
-        String syncExchange = envOrProp("SIM_SYNC_EXCHANGE", props, "simulator.syncExchange", "sync.events");
-        String syncQueue = envOrProp("SIM_SYNC_QUEUE", props, "simulator.syncQueue", "sync.events.device-simulator");
         int interval = Integer.parseInt(envOrProp("SIM_INTERVAL_SECONDS", props, "simulator.intervalSeconds", "5"));
-        return new SimulatorConfig(deviceId, host, port, user, pass, measurementsQueue, syncExchange, syncQueue, interval);
+        return new SimulatorConfig(deviceId, host, port, user, pass, measurementsQueue, interval);
     }
 
     private static String envOrProp(String envKey, Properties props, String propKey, String defaultValue) {
@@ -90,13 +82,5 @@ public class SimulatorConfig {
 
     public int getIntervalSeconds() {
         return intervalSeconds;
-    }
-
-    public String getSyncExchange() {
-        return syncExchange;
-    }
-
-    public String getSyncQueue() {
-        return syncQueue;
     }
 }
