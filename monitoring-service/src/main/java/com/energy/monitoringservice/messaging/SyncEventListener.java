@@ -30,13 +30,17 @@ public class SyncEventListener {
                 log.warn("Invalid user id on USER_CREATED event: {}", payload.getUserId());
             }
         }
-        if ("DEVICE_CREATED".equalsIgnoreCase(payload.getEventType()) && StringUtils.hasText(payload.getDeviceId())) {
+        if (isDeviceSyncEvent(payload.getEventType()) && StringUtils.hasText(payload.getDeviceId())) {
             try {
                 UUID deviceId = UUID.fromString(payload.getDeviceId());
                 deviceSyncService.upsertDevice(deviceId, payload.getName(), payload.getMaximumConsumption(), payload.getPowerConsumption());
             } catch (IllegalArgumentException ex) {
-                log.warn("Invalid device id on DEVICE_CREATED event: {}", payload.getDeviceId());
+                log.warn("Invalid device id on device sync event: {}", payload.getDeviceId());
             }
         }
+    }
+
+    private boolean isDeviceSyncEvent(String eventType) {
+        return "DEVICE_CREATED".equalsIgnoreCase(eventType) || "DEVICE_UPDATED".equalsIgnoreCase(eventType);
     }
 }

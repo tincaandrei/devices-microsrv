@@ -141,7 +141,7 @@ export default function EnergyHistoryPage() {
             />
           </div>
           <div className="summary-meta">
-            <span>Peak hour • {peakHour.hour}:00</span>
+            <span>Peak hour | {peakHour.hour}:00</span>
             <span>{peakHour.value.toFixed(3)} kWh</span>
           </div>
         </div>
@@ -163,7 +163,7 @@ export default function EnergyHistoryPage() {
                 <h2>{totalDay.toFixed(3)} kWh</h2>
               </div>
               <div className="chart-peaks">
-                <span>Peak • {peakHour.hour}:00</span>
+                <span>Peak | {peakHour.hour}:00</span>
                 <strong>{peakHour.value.toFixed(3)} kWh</strong>
               </div>
             </div>

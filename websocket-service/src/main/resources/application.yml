@@ -1,0 +1,21 @@
+server:
+  port: ${PORT:8085}
+
+spring:
+  application:
+    name: websocket-service
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
+messaging:
+  overconsumption-queue: ${OVERCONSUMPTION_QUEUE:overconsumption.notifications}
+
+websocket:
+  allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:*}
+
+services:
+  auth:
+    base-url: ${AUTH_SERVICE_URL:http://auth-service:8081}

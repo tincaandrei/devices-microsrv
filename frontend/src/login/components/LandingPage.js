@@ -34,6 +34,11 @@ export default function LandingPage() {
 
   const token = localStorage.getItem("authToken");
 
+  const handleLogout = () => {
+    localStorage.removeItem("authToken");
+    navigate("/");
+  };
+
   useEffect(() => {
     if (!token) {
       navigate("/");
@@ -322,6 +327,45 @@ export default function LandingPage() {
   return (
     <div className="landing-page">
       <div className="landing-container">
+        <nav className="landing-navbar">
+          <div className="navbar-brand">
+            <span className="brand-dot" />
+            <span className="brand-name">Energy Desk</span>
+          </div>
+          <div className="navbar-links">
+            <button
+              type="button"
+              className="navbar-link"
+              onClick={() => navigate("/landing")}
+            >
+              Dashboard
+            </button>
+            <button
+              type="button"
+              className="navbar-link"
+              onClick={() => navigate("/energy-history")}
+            >
+              History
+            </button>
+            <button
+              type="button"
+              className="navbar-link"
+              onClick={() => navigate("/assistance")}
+            >
+              Assistance
+            </button>
+            <button
+              type="button"
+              className="navbar-link"
+              onClick={() => navigate("/support")}
+            >
+              Support
+            </button>
+            <button type="button" className="navbar-logout" onClick={handleLogout}>
+              Logout
+            </button>
+          </div>
+        </nav>
         <header className="landing-header">
           <div className="landing-header-top">
             <div>
@@ -333,13 +377,6 @@ export default function LandingPage() {
                 Welcome to your energy management dashboard.
               </p>
             </div>
-            <button
-              type="button"
-              className="landing-history-button"
-              onClick={() => navigate("/energy-history")}
-            >
-              View energy history
-            </button>
           </div>
         </header>
 
@@ -365,8 +402,7 @@ export default function LandingPage() {
                     <div className="landing-device-main">
                       <span className="landing-device-name">{device.name}</span>
                       <span className="landing-device-consumption">
-                        Max: {device.maximumConsumption} kWh • Power:{" "}
-                        {device.powerConsumption} kW
+                        Max: {device.maximumConsumption} kWh | Power: {device.powerConsumption} kW
                       </span>
                     </div>
                     {isAdmin ? (
@@ -465,8 +501,7 @@ export default function LandingPage() {
                     <div className="landing-device-main">
                       <span className="landing-device-name">{device.name}</span>
                       <span className="landing-device-consumption">
-                        Max: {device.maximumConsumption} kWh • Power:{" "}
-                        {device.powerConsumption} kW
+                        Max: {device.maximumConsumption} kWh | Power: {device.powerConsumption} kW
                       </span>
                     </div>
                     <button
@@ -665,6 +700,7 @@ export default function LandingPage() {
               </p>
             )}
           </section>
+
         </main>
       </div>
     </div>

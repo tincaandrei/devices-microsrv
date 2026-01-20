@@ -15,4 +15,8 @@ public class SyncEventPublisher {
     public void publishDeviceCreated(SyncEventPayload payload) {
         rabbitTemplate.convertAndSend(rabbitConfig.getSyncExchangeName(), "", payload);
     }
+
+    public void publishDeviceUpdated(SyncEventPayload payload) {
+        rabbitTemplate.convertAndSend(rabbitConfig.getSyncExchangeName(), "", payload);
+    }
 }

@@ -16,7 +16,7 @@ public class MeasurementAggregationService {
     private final HourlyConsumptionRepository repository;
 
     @Transactional
-    public void recordMeasurement(UUID deviceId, OffsetDateTime timestamp, double value) {
+    public double recordMeasurement(UUID deviceId, OffsetDateTime timestamp, double value) {
         LocalDateTime hourStart = timestamp.toLocalDateTime()
                 .withMinute(0)
                 .withSecond(0)
@@ -31,5 +31,6 @@ public class MeasurementAggregationService {
             existing.setTotalKwh(existing.getTotalKwh() + value);
         }
         repository.save(existing);
+        return existing.getTotalKwh();
     }
 }

@@ -56,7 +56,9 @@ public class DeviceService {
     public DeviceDTO update(UUID id, DeviceRequest request) {
         Device device = getOne(id);
         DeviceMapper.update(device, request);
-        return DeviceMapper.toDto(repository.save(device));
+        Device saved = repository.save(device);
+        publishDeviceUpdatedEvent(saved);
+        return DeviceMapper.toDto(saved);
     }
 
     @Transactional
@@ -97,5 +99,16 @@ public class DeviceService {
                 .powerConsumption(device.getPowerConsumption())
                 .build();
         eventPublisher.publishDeviceCreated(payload);
+    }
+
+    private void publishDeviceUpdatedEvent(Device device) {
+        var payload = SyncEventPayload.builder()
+                .eventType("DEVICE_UPDATED")
+                .deviceId(device.getId().toString())
+                .name(device.getName())
+                .maximumConsumption(device.getMaximumConsumption())
+                .powerConsumption(device.getPowerConsumption())
+                .build();
+        eventPublisher.publishDeviceUpdated(payload);
     }
 }

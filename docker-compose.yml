@@ -204,6 +204,7 @@
       SYNC_QUEUE: sync.events.monitoring-service
       SYNC_EXCHANGE: sync.events
       MEASUREMENTS_QUEUE: device.measurements
+      OVERCONSUMPTION_QUEUE: overconsumption.notifications
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.monitoring.rule=PathPrefix(`/api/monitoring`)"
@@ -215,6 +216,28 @@
       - "traefik.http.routers.monitoring-options.service=monitoring"
       - "traefik.http.routers.monitoring-options.middlewares=cors"
       - "traefik.http.routers.monitoring-options.priority=100"
+    networks:
+      - ems-net
+
+  websocket-service:
+    build: ./websocket-service
+    depends_on:
+      - rabbitmq
+    restart: on-failure
+    environment:
+      PORT: 8085
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ems
+      RABBITMQ_PASSWORD: ems
+      OVERCONSUMPTION_QUEUE: overconsumption.notifications
+      WEBSOCKET_ALLOWED_ORIGINS: http://localhost,http://localhost:3000,*
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.websocket.rule=PathPrefix(`/ws`) || PathPrefix(`/api/notifications`)"
+      - "traefik.http.routers.websocket.entrypoints=web"
+      - "traefik.http.routers.websocket.middlewares=cors"
+      - "traefik.http.services.websocket.loadbalancer.server.port=8085"
     networks:
       - ems-net
 

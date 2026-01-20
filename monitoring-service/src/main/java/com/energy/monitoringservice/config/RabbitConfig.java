@@ -20,6 +20,9 @@ public class RabbitConfig {
     @Value("${messaging.measurements-queue:device.measurements}")
     private String measurementsQueueName;
 
+    @Value("${messaging.overconsumption-queue:overconsumption.notifications}")
+    private String overconsumptionQueueName;
+
     @Value("${messaging.sync-exchange:sync.events}")
     private String syncExchangeName;
 
@@ -31,6 +34,11 @@ public class RabbitConfig {
     @Bean
     public Queue measurementsQueue() {
         return new Queue(measurementsQueueName, true);
+    }
+
+    @Bean
+    public Queue overconsumptionQueue() {
+        return new Queue(overconsumptionQueueName, true);
     }
 
     @Bean
@@ -54,5 +62,9 @@ public class RabbitConfig {
 
     public String getSyncExchangeName() {
         return syncExchangeName;
+    }
+
+    public String getOverconsumptionQueueName() {
+        return overconsumptionQueueName;
     }
 }
